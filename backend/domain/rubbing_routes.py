@@ -9,9 +9,10 @@ router=APIRouter(tags=["Edge ink impressions"])
 
 
 @router.post("/edge-examples",status_code=201)
-def baseline(body:TrainingInput,_actor=Depends(allow("admin"))):
+def baseline(body:TrainingInput,actor=Depends(allow("admin"))):
+    """Add an adjudicated teaching sheet; recalibration is a separate supervisor action."""
     with transaction() as conn:
-        return add(conn,body)
+        return add(conn,body,actor["username"])
 
 
 @router.post("/frames/{code}/rubbings",status_code=201)

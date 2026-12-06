@@ -8,6 +8,14 @@ def seed(conn):
         trace=f'lnx>>k{i%7}r|sp+v{i%5}>>kl|sp'
         mirror=trace[::-1].translate(str.maketrans("><","<>"))
         balance=.37+(i%6)*.055
-        rows.extend(((f"EDGE-F-{i:02}",trace,balance,"forward"),(f"EDGE-M-{i:02}",mirror,-balance,"mirrored")))
+        plate=f"PLATE-Y{'AB'[i%2]}"
+        rows.extend(((f"EDGE-F-{i:02}",trace,balance,"forward",plate),
+                     (f"EDGE-M-{i:02}",mirror,-balance,"mirrored",plate)))
     with conn.cursor() as cursor:
-        cursor.executemany("INSERT INTO reading_exemplars VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING",rows)
+        cursor.executemany(
+            "INSERT INTO reading_exemplars(code,glyph_trace,ink_balance,orientation,plate_marker) "
+            "VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",rows)
+        cursor.execute(
+            "UPDATE reading_exemplars SET plate_marker="
+            "'PLATE-Y'||(CASE WHEN substring(code from 8 for 2)::int % 2=0 THEN 'A' ELSE 'B' END) "
+            "WHERE plate_marker IS NULL AND code ~ '^EDGE-[FM]-[0-9]{2}$'")

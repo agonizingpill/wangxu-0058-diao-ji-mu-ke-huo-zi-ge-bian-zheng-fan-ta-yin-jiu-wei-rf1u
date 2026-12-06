@@ -2,6 +2,7 @@
 from pydantic import BaseModel
 from core.errors import DomainError
 from domain.analyses import lookup
+from domain.flip_calibration import threshold_for_new_flip
 from domain.openings import opening,witnesses
 from domain.rubbings import rubbing
 from domain.stock import Ref,chest,frame
@@ -37,11 +38,16 @@ def adjust(conn,code,form,actor):
     if print_["frame_code"]!=code:
         raise DomainError(409,"Initial proof must belong to the original plate")
     diagnosing=lookup(conn,form.original_rubbing)
-    if diagnosing["orientation"]!=Direction.MIRRORED or diagnosing["probability"]<.70:
+    threshold,calibration=threshold_for_new_flip(conn)
+    if diagnosing["orientation"]!=Direction.MIRRORED or diagnosing["probability"]<threshold:
         raise DomainError(409,"Correction requires a supported mirrored original impression")
-    return conn.execute("INSERT INTO frame_corrections(code,frame_code,opening_code,original_rubbing,alignment_ref,oriented_by) "
-                        "VALUES (%s,%s,%s,%s,%s,%s) RETURNING *",
-                        (form.code,code,form.opening_code,form.original_rubbing,form.alignment_ref,actor)).fetchone()
+    return conn.execute(
+        "INSERT INTO frame_corrections(code,frame_code,opening_code,original_rubbing,alignment_ref,"
+        "oriented_by,calibration_id,threshold_used,probability_used,diagnosis_orientation,decided_at) "
+        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,now()) RETURNING *",
+        (form.code,code,form.opening_code,form.original_rubbing,form.alignment_ref,actor,
+         calibration,threshold,diagnosing["probability"],diagnosing["orientation"]),
+    ).fetchone()
 
 
 def finish(conn,code,form,actor):
